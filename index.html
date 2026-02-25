@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceForge — Chuyển văn bản thành giọng nói</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a40;
+    --accent: #7c6af7;
+    --accent2: #f76a8a;
+    --accent3: #6af7c8;
+    --text: #e8e8f4;
+    --muted: #6b6b8a;
+    --glow: rgba(124, 106, 247, 0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 80% 50% at 20% -10%, rgba(124,106,247,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 110%, rgba(247,106,138,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 50% 50%, rgba(106,247,200,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 56px;
+    animation: fadeDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.15em;
+    color: var(--accent3);
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+
+  .logo-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent3);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+  }
+
+  .subtitle {
+    font-size: 1rem;
+    color: var(--muted);
+    font-weight: 400;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Main card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    animation: fadeUp 0.8s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+    box-shadow: 0 32px 64px rgba(0,0,0,0.4), 0 0 0 1px rgba(124,106,247,0.05);
+  }
+
+  .card-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .dots {
+    display: flex; gap: 6px;
+  }
+  .dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+  }
+  .dot:nth-child(1) { background: #ff5f57; }
+  .dot:nth-child(2) { background: #febc2e; }
+  .dot:nth-child(3) { background: #28c840; }
+
+  .word-counter {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 4px 12px;
+    border-radius: 100px;
+    transition: color 0.3s;
+  }
+
+  .word-counter.active { color: var(--accent3); }
+
+  /* Textarea */
+  .textarea-wrap {
+    position: relative;
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 240px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    line-height: 1.7;
+    resize: vertical;
+    caret-color: var(--accent);
+  }
+
+  textarea::placeholder {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* Controls */
+  .controls {
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  label {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border);
+    border-radius: 100px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 0 4px rgba(124,106,247,0.2);
+    transition: box-shadow 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 0 6px rgba(124,106,247,0.3);
+  }
+
+  .slider-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    min-width: 32px;
+    text-align: right;
+  }
+
+  select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 8px 12px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  select:focus { border-color: var(--accent); }
+
+  .btn-reload {
+    flex-shrink: 0;
+    width: 34px; height: 34px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--accent3);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .btn-reload:hover { background: var(--border); transform: rotate(30deg); }
+  .btn-reload.spinning svg { animation: spin 0.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Action buttons */
+  .actions {
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    letter-spacing: -0.01em;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #9b8af7);
+    color: white;
+    box-shadow: 0 4px 24px rgba(124,106,247,0.4);
+    flex: 1;
+    justify-content: center;
+    min-width: 160px;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(124,106,247,0.5);
+  }
+
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-primary.playing {
+    background: linear-gradient(135deg, var(--accent2), #f7a06a);
+    box-shadow: 0 4px 24px rgba(247,106,138,0.4);
+  }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    background: var(--border);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Export section */
+  .export-section {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(106,247,200,0.03);
+  }
+
+  .export-title {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent3);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .export-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--accent3);
+    background: rgba(106,247,200,0.08);
+    color: var(--accent3);
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-export:hover { background: rgba(106,247,200,0.16); transform: translateY(-1px); }
+
+  .btn-export.recording {
+    background: rgba(247,106,138,0.12);
+    border-color: var(--accent2);
+    color: var(--accent2);
+    animation: pulse-border 1s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%,100% { box-shadow: 0 0 0 0 rgba(247,106,138,0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(247,106,138,0); }
+  }
+
+  .record-status {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    background: linear-gradient(135deg, var(--accent3), #3ad4a0);
+    color: #0a0a0f;
+    text-decoration: none;
+    transition: all 0.2s;
+    animation: fadeUp 0.4s cubic-bezier(0.16,1,0.3,1) both;
+  }
+
+  .btn-download:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(106,247,200,0.4); }
+
+  /* Chunk progress */
+  .progress-section {
+    padding: 0 24px 20px;
+    display: none;
+  }
+
+  .progress-section.visible { display: block; }
+
+  .progress-bar-wrap {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 100px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  .progress-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Waveform visualizer */
+  .visualizer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 64px;
+    justify-content: center;
+  }
+
+  .bar {
+    width: 3px;
+    border-radius: 100px;
+    background: var(--accent);
+    opacity: 0.3;
+    transition: opacity 0.3s;
+    animation: none;
+  }
+
+  .bar.active {
+    opacity: 1;
+    animation: wave 1s ease-in-out infinite;
+  }
+
+  .bar:nth-child(odd) { animation-delay: -0.5s; }
+
+  /* Status */
+  .status-bar {
+    padding: 12px 24px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+
+  .status-dot.ready { background: var(--accent3); animation: pulse 2s infinite; }
+  .status-dot.playing { background: var(--accent); animation: pulse 0.8s infinite; }
+  .status-dot.error { background: var(--accent2); }
+
+  /* Feature tags */
+  .features {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 40px;
+    animation: fadeUp 0.8s 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .feature-tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .feature-tag span { font-size: 14px; }
+
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.3); }
+    50% { transform: scaleY(1); }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .controls { grid-template-columns: 1fr; }
+    h1 { font-size: 2.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo-badge">Web Speech API · Unlimited Text</div>
+    <h1>VoiceForge</h1>
+    <p class="subtitle">// chuyển văn bản thành giọng nói — không giới hạn ký tự</p>
+  </header>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+      <div class="word-counter" id="wordCounter">0 từ · 0 ký tự</div>
+    </div>
+
+    <div class="textarea-wrap">
+      <textarea id="textInput" placeholder="Nhập hoặc dán văn bản vào đây... Không giới hạn số lượng từ. Hệ thống sẽ tự động chia nhỏ thành từng đoạn để đọc liên tục.
+
+VoiceForge sử dụng Web Speech API được tích hợp sẵn trong trình duyệt, cho phép đọc văn bản không giới hạn với nhiều giọng đọc khác nhau."></textarea>
+    </div>
+
+    <div class="controls">
+      <div class="control-group">
+        <label>Tốc độ đọc</label>
+        <div class="slider-wrap">
+          <input type="range" id="rateSlider" min="0.3" max="3" step="0.1" value="1">
+          <span class="slider-val" id="rateVal">1.0×</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Cao độ giọng</label>
+        <div class="slider-wrap">
+          <input type="range" id="pitchSlider" min="0" max="2" step="0.1" value="1">
+          <span class="slider-val" id="pitchVal">1.0</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Giọng tiếng Việt</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="voiceSelect" style="flex:1">
+            <option value="">Đang tải giọng đọc...</option>
+          </select>
+          <button class="btn-reload" onclick="reloadVoices()" title="Tải lại giọng đọc">
+            <svg id="reloadIcon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M13.65 2.35A8 8 0 1 0 15 8h-2a6 6 0 1 1-1.06-3.39L9 7h6V1l-1.35 1.35z"/></svg>
+          </button>
+        </div>
+        <div id="voiceCount" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-top:4px;">Chưa tải</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5l10 5.5-10 5.5V2.5z"/></svg>
+        Bắt đầu đọc
+      </button>
+      <button class="btn btn-secondary" id="pauseBtn" onclick="togglePause()" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg>
+        Tạm dừng
+      </button>
+      <button class="btn btn-secondary" id="stopBtn" onclick="stopSpeech()" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>
+        Dừng
+      </button>
+    </div>
+
+    <!-- Export section -->
+    <div class="export-section">
+      <div class="export-title">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v9m0 0L5 7m3 3l3-3M2 12v1a2 2 0 002 2h8a2 2 0 002-2v-1"/></svg>
+        Xuất file âm thanh
+      </div>
+      <div class="export-row">
+        <button class="btn btn-export" id="recordBtn" onclick="toggleRecord()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg>
+          <span id="recordBtnText">Ghi &amp; Xuất file</span>
+        </button>
+        <div id="recordStatus" class="record-status">Nhấn ghi → nói sẽ tự phát và ghi lại → nhấn dừng → tải file về</div>
+        <a id="downloadLink" class="btn btn-download" style="display:none" download="voiceforge.webm">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 13h12v2H2zM8 1v9m0 0L5 7m3 3l3-3"/></svg>
+          Tải file về
+        </a>
+      </div>
+    </div>
+
+    <div class="progress-section" id="progressSection">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="progress-text">
+        <span id="progressChunk">Đoạn 0 / 0</span>
+        <span id="progressPercent">0%</span>
+      </div>
+    </div>
+
+    <div class="visualizer" id="visualizer">
+      <!-- bars generated by JS -->
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Sẵn sàng · Nhập văn bản và nhấn Bắt đầu đọc</span>
+    </div>
+  </div>
+
+  <div class="features">
+    <div class="feature-tag"><span>∞</span> Không giới hạn từ</div>
+    <div class="feature-tag"><span>⚡</span> Chunk tự động</div>
+    <div class="feature-tag"><span>🎙️</span> Nhiều giọng đọc</div>
+    <div class="feature-tag"><span>🎛️</span> Điều chỉnh tốc độ</div>
+    <div class="feature-tag"><span>⏸️</span> Tạm dừng / tiếp tục</div>
+  </div>
+</div>
+
+<script>
+// ===== VoiceForge Engine =====
+// Handles unlimited text by splitting into smart chunks and queuing them
+
+const synth = window.speechSynthesis;
+let voices = [];
+let chunks = [];
+let currentChunk = 0;
+let isPlaying = false;
+let isPaused = false;
+let utteranceQueue = [];
+let currentUtterance = null;
+let waveInterval = null;
+
+// Max chars per chunk (browsers often have limits ~200-500 chars per utterance)
+const CHUNK_SIZE = 3000;
+
+// ---- Init ----
+// Tên giọng tiếng Việt dễ đọc
+const VI_VOICE_NAMES = {
+  'vi-VN-Standard-A': '🇻🇳 Nữ miền Nam (Standard A)',
+  'vi-VN-Standard-B': '🇻🇳 Nam miền Nam (Standard B)',
+  'vi-VN-Standard-C': '🇻🇳 Nữ miền Bắc (Standard C)',
+  'vi-VN-Standard-D': '🇻🇳 Nam miền Bắc (Standard D)',
+  'vi-VN-Wavenet-A': '🇻🇳 Nữ miền Nam (WaveNet A)',
+  'vi-VN-Wavenet-B': '🇻🇳 Nam miền Nam (WaveNet B)',
+  'vi-VN-Wavenet-C': '🇻🇳 Nữ miền Bắc (WaveNet C)',
+  'vi-VN-Wavenet-D': '🇻🇳 Nam miền Bắc (WaveNet D)',
+};
+
+function getFriendlyName(voice) {
+  if (VI_VOICE_NAMES[voice.name]) return VI_VOICE_NAMES[voice.name];
+  const n = voice.name.toLowerCase();
+  let label = '🇻🇳 ';
+  if (n.includes('female') || n.includes('woman') || n.includes('girl') || n.includes('nu') || n.includes('f ')) label += 'Giọng nữ';
+  else if (n.includes('male') || n.includes('man') || n.includes('boy') || n.includes('nam') || n.includes('m ')) label += 'Giọng nam';
+  else label += 'Giọng Việt';
+  label += ` — ${voice.name}`;
+  return label;
+}
+
+function initVoices(showSpinner = false) {
+  const allVoices = synth.getVoices();
+  // Chỉ lấy giọng tiếng Việt
+  voices = allVoices.filter(v => v.lang.startsWith('vi'));
+
+  const select = document.getElementById('voiceSelect');
+  const countEl = document.getElementById('voiceCount');
+
+  if (showSpinner) {
+    const btn = document.querySelector('.btn-reload');
+    btn.classList.remove('spinning');
+    void btn.offsetWidth;
+    btn.classList.add('spinning');
+    setTimeout(() => btn.classList.remove('spinning'), 600);
+  }
+
+  select.innerHTML = '';
+
+  if (voices.length === 0) {
+    select.innerHTML = '<option value="">⚠️ Không tìm thấy giọng tiếng Việt</option>';
+    countEl.textContent = '0 giọng tiếng Việt — thử tải lại hoặc dùng Chrome/Edge';
+    countEl.style.color = 'var(--accent2)';
+    setStatus('error', 'Không có giọng tiếng Việt · Thử nhấn nút tải lại 🔄');
+    return;
+  }
+
+  voices.forEach((voice, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = getFriendlyName(voice);
+    select.appendChild(opt);
+  });
+
+  countEl.textContent = `✓ Tìm thấy ${voices.length} giọng tiếng Việt`;
+  countEl.style.color = 'var(--accent3)';
+  setStatus('ready', `Đã tải ${voices.length} giọng tiếng Việt · Sẵn sàng`);
+}
+
+function reloadVoices() {
+  initVoices(true);
+  if (voices.length === 0) {
+    // Thử lại sau 1s
+    setTimeout(() => initVoices(false), 1000);
+    setTimeout(() => initVoices(false), 2500);
+  }
+}
+
+if (synth.onvoiceschanged !== undefined) {
+  synth.onvoiceschanged = () => initVoices(false);
+}
+// Thử tải nhiều lần vì trình duyệt load voice bất đồng bộ
+setTimeout(() => initVoices(false), 100);
+setTimeout(() => initVoices(false), 800);
+setTimeout(() => initVoices(false), 2000);
+
+// ---- Smart text chunking ----
+// Splits text at sentence boundaries for natural speech
+function splitTextIntoChunks(text) {
+  text = text.trim();
+  if (!text) return [];
+
+  const result = [];
+
+  // Split by sentences first
+  const sentences = text.match(/[^.!?。！？\n]+[.!?。！？\n]?/g) || [text];
+
+  let currentChunkText = '';
+
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim();
+    if (!trimmed) continue;
+
+    // If single sentence is too long, split further by commas/clauses
+    if (trimmed.length > CHUNK_SIZE) {
+      if (currentChunkText) {
+        result.push(currentChunkText.trim());
+        currentChunkText = '';
+      }
+      const subParts = trimmed.match(/.{1,3000}(?:\s|,|;|—|–|$)/g) || [trimmed];
+      subParts.forEach(p => { if (p.trim()) result.push(p.trim()); });
+    } else {
+      if ((currentChunkText + ' ' + trimmed).length > CHUNK_SIZE) {
+        result.push(currentChunkText.trim());
+        currentChunkText = trimmed;
+      } else {
+        currentChunkText += (currentChunkText ? ' ' : '') + trimmed;
+      }
+    }
+  }
+
+  if (currentChunkText.trim()) result.push(currentChunkText.trim());
+
+  return result.filter(c => c.length > 0);
+}
+
+// ---- Speech queue management ----
+function createUtterance(text) {
+  const u = new SpeechSynthesisUtterance(text);
+  const rate = parseFloat(document.getElementById('rateSlider').value);
+  const pitch = parseFloat(document.getElementById('pitchSlider').value);
+  const voiceIdx = document.getElementById('voiceSelect').value;
+
+  u.rate = rate;
+  u.pitch = pitch;
+  u.lang = 'vi-VN';
+  if (voiceIdx !== '' && voices[parseInt(voiceIdx)]) {
+    u.voice = voices[parseInt(voiceIdx)];
+  }
+  return u;
+}
+
+function speakChunk(index) {
+  if (index >= chunks.length) {
+    // Done
+    onFinished();
+    return;
+  }
+
+  currentChunk = index;
+  updateProgress();
+
+  const u = createUtterance(chunks[index]);
+  currentUtterance = u;
+
+  u.onend = () => {
+    if (isPlaying && !isPaused) {
+      speakChunk(index + 1);
+    }
+  };
+
+  u.onerror = (e) => {
+    if (e.error === 'interrupted') return; // user stopped
+    console.warn('Speech error:', e.error);
+    // Try next chunk on error
+    if (isPlaying) speakChunk(index + 1);
+  };
+
+  synth.speak(u);
+}
+
+// ---- Controls ----
+function togglePlay() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) {
+    setStatus('error', 'Vui lòng nhập văn bản trước khi đọc');
+    return;
+  }
+
+  if (isPlaying) return;
+
+  // Fresh start
+  synth.cancel();
+  chunks = splitTextIntoChunks(text);
+  currentChunk = 0;
+  isPlaying = true;
+  isPaused = false;
+
+  setPlayingUI(true);
+  document.getElementById('progressSection').classList.add('visible');
+  startWave();
+  speakChunk(0);
+}
+
+function togglePause() {
+  if (!isPlaying) return;
+
+  if (isPaused) {
+    // Resume
+    synth.resume();
+    isPaused = false;
+    document.getElementById('pauseBtn').innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg> Tạm dừng`;
+    setStatus('playing', `Đang đọc · Đoạn ${currentChunk + 1} / ${chunks.length}`);
+    startWave();
+  } else {
+    // Pause
+    synth.pause();
+    isPaused = true;
+    document.getElementById('pauseBtn').innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5l10 5.5-10 5.5V2.5z"/></svg> Tiếp tục`;
+    setStatus('ready', `Đã tạm dừng · Đoạn ${currentChunk + 1} / ${chunks.length}`);
+    stopWave();
+  }
+}
+
+function stopSpeech() {
+  synth.cancel();
+  isPlaying = false;
+  isPaused = false;
+  currentChunk = 0;
+  setPlayingUI(false);
+  stopWave();
+  updateProgress();
+  setStatus('ready', 'Đã dừng · Sẵn sàng đọc lại');
+}
+
+function onFinished() {
+  isPlaying = false;
+  isPaused = false;
+  setPlayingUI(false);
+  stopWave();
+  currentChunk = chunks.length;
+  updateProgress();
+  setStatus('ready', `Hoàn thành · Đã đọc ${chunks.length} đoạn`);
+}
+
+// ---- UI updates ----
+function setPlayingUI(playing) {
+  const playBtn = document.getElementById('playBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const stopBtn = document.getElementById('stopBtn');
+
+  if (playing) {
+    playBtn.classList.add('playing');
+    playBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5l10 5.5-10 5.5V2.5z"/></svg> Đang đọc...`;
+    pauseBtn.disabled = false;
+    stopBtn.disabled = false;
+    setStatus('playing', `Đang đọc · ${chunks.length} đoạn`);
+  } else {
+    playBtn.classList.remove('playing');
+    playBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5l10 5.5-10 5.5V2.5z"/></svg> Bắt đầu đọc`;
+    pauseBtn.disabled = true;
+    stopBtn.disabled = true;
+    pauseBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg> Tạm dừng`;
+  }
+}
+
+function updateProgress() {
+  const total = chunks.length;
+  const done = Math.min(currentChunk + 1, total);
+  const pct = total ? Math.round((currentChunk / total) * 100) : 0;
+
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressChunk').textContent = `Đoạn ${total ? done : 0} / ${total}`;
+  document.getElementById('progressPercent').textContent = pct + '%';
+}
+
+function setStatus(type, msg) {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  dot.className = 'status-dot ' + type;
+  text.textContent = msg;
+}
+
+// ---- Word counter ----
+document.getElementById('textInput').addEventListener('input', function() {
+  const text = this.value;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const chars = text.length;
+  const counter = document.getElementById('wordCounter');
+  counter.textContent = `${words.toLocaleString()} từ · ${chars.toLocaleString()} ký tự`;
+  counter.className = 'word-counter' + (words > 0 ? ' active' : '');
+
+  if (words > 0) {
+    const estChunks = splitTextIntoChunks(text).length;
+    setStatus('ready', `${words} từ · ~${estChunks} đoạn · Sẵn sàng đọc`);
+  }
+});
+
+// ---- Sliders ----
+document.getElementById('rateSlider').addEventListener('input', function() {
+  document.getElementById('rateVal').textContent = parseFloat(this.value).toFixed(1) + '×';
+});
+
+document.getElementById('pitchSlider').addEventListener('input', function() {
+  document.getElementById('pitchVal').textContent = parseFloat(this.value).toFixed(1);
+});
+
+// ---- Waveform ----
+const vizEl = document.getElementById('visualizer');
+const BAR_COUNT = 48;
+for (let i = 0; i < BAR_COUNT; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  const baseH = 8 + Math.random() * 16;
+  bar.style.height = baseH + 'px';
+  bar.style.animationDelay = (Math.random() * -1) + 's';
+  bar.style.animationDuration = (0.6 + Math.random() * 0.8) + 's';
+  vizEl.appendChild(bar);
+}
+
+function startWave() {
+  document.querySelectorAll('.bar').forEach(b => b.classList.add('active'));
+}
+
+function stopWave() {
+  document.querySelectorAll('.bar').forEach(b => b.classList.remove('active'));
+}
+
+// ---- Check browser support ----
+if (!('speechSynthesis' in window)) {
+  setStatus('error', 'Trình duyệt không hỗ trợ Web Speech API. Vui lòng dùng Chrome/Edge.');
+  document.getElementById('playBtn').disabled = true;
+}
+
+// ---- Record & Export Audio ----
+let mediaRecorder = null;
+let recordedChunksAudio = [];
+let audioStream = null;
+let isRecording = false;
+
+async function toggleRecord() {
+  if (isRecording) {
+    stopRecord();
+  } else {
+    await startRecord();
+  }
+}
+
+async function startRecord() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) {
+    setStatus('error', 'Vui lòng nhập văn bản trước khi ghi');
+    return;
+  }
+
+  try {
+    // Capture audio output from the system (tab audio)
+    // Dùng AudioContext + MediaStreamDestination để bắt Web Speech API output
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const dest = audioCtx.createMediaStreamDestination();
+
+    // Kết nối Web Speech output → destination thông qua oscillator workaround
+    // Thực tế: dùng getUserMedia để ghi micro hoặc dùng tab capture
+    // Cách đơn giản nhất không cần permission: ghi từ mic (nếu có loa ngoài)
+    // Cách tốt nhất: dùng getDisplayMedia để bắt tab audio
+
+    let stream;
+    try {
+      // Thử bắt audio từ tab (Chrome 74+)
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { width: 1, height: 1 },
+        audio: true
+      });
+      // Bỏ video track, chỉ giữ audio
+      stream.getVideoTracks().forEach(t => t.stop());
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) throw new Error('no audio');
+      stream = new MediaStream(audioTracks);
+    } catch(e) {
+      // Fallback: ghi microphone
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      setStatus('playing', '🎙️ Đang ghi từ micro — đảm bảo loa/tai nghe đang phát');
+    }
+
+    audioStream = stream;
+    recordedChunksAudio = [];
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
+
+    mediaRecorder = new MediaRecorder(stream, { mimeType });
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordedChunksAudio.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedChunksAudio, { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const ext = mimeType.includes('ogg') ? 'ogg' : 'webm';
+      const link = document.getElementById('downloadLink');
+      link.href = url;
+      link.download = `voiceforge_${Date.now()}.${ext}`;
+      link.style.display = 'inline-flex';
+      document.getElementById('recordStatus').textContent = `✓ Ghi xong! File ${ext.toUpperCase()} sẵn sàng tải về`;
+      setStatus('ready', 'Ghi âm hoàn tất · Nhấn "Tải file về" để lưu');
+      // Dọn dẹp stream
+      if (audioStream) audioStream.getTracks().forEach(t => t.stop());
+    };
+
+    mediaRecorder.start(100);
+    isRecording = true;
+
+    const btn = document.getElementById('recordBtn');
+    btn.classList.add('recording');
+    document.getElementById('recordBtnText').textContent = '⏹ Dừng ghi';
+    document.getElementById('downloadLink').style.display = 'none';
+    document.getElementById('recordStatus').textContent = '🔴 Đang ghi... Nhấn phát để đọc văn bản, nhấn Dừng ghi khi xong';
+
+    // Tự động phát luôn
+    togglePlay();
+
+  } catch(err) {
+    console.error(err);
+    setStatus('error', 'Không thể ghi âm: ' + err.message);
+    document.getElementById('recordStatus').textContent = '⚠️ Lỗi: ' + err.message;
+  }
+}
+
+function stopRecord() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  isRecording = false;
+  stopSpeech();
+
+  const btn = document.getElementById('recordBtn');
+  btn.classList.remove('recording');
+  document.getElementById('recordBtnText').textContent = 'Ghi & Xuất file';
+}
+</script>
+</body>
+</html>
